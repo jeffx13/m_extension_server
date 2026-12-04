@@ -37,17 +37,24 @@ download_verified() {
   fi
   temporary="${destination}.download"
   rm -f "${temporary}"
-  /usr/bin/curl --fail --location --retry 3 --output "${temporary}" "${url}"
+  /usr/bin/curl --fail --location --retry 3 --output "${temporary}" "${url}" || return 1
   actual="$(/usr/bin/shasum -a 256 "${temporary}" | /usr/bin/cut -d ' ' -f 1)"
   if [ "${actual}" != "${expected}" ]; then
     rm -f "${temporary}"
     echo "SHA-256 mismatch for ${url}" >&2
-    exit 1
+    return 1
   fi
   mv "${temporary}" "${destination}"
 }
 
-download_verified "${SERVER_URL}" "${SERVER_JAR}" "${SERVER_SHA256}"
+# The jar's publisher (kodjodevf/M-Extension-Server) is gone and no copy is known. The
+# runtime still builds without it, so the pod compiles (jni.h comes from the framework),
+# and the bridge reports the missing jar when the server is started.
+SERVER_JAR_FOUND=1
+download_verified "${SERVER_URL}" "${SERVER_JAR}" "${SERVER_SHA256}" || {
+  echo "warning: ${SERVER_URL} is gone; building the runtime without the extension server" >&2
+  SERVER_JAR_FOUND=0
+}
 download_verified "${OPENJDK_URL}" "${OPENJDK_ZIP}" "${OPENJDK_SHA256}"
 download_verified "${JAVA_BUNDLE_URL}" "${JAVA_BUNDLE_ZIP}" "${JAVA_BUNDLE_SHA256}"
 
@@ -131,7 +138,7 @@ mkdir -p "${FRAMEWORKS_DIR}" "${RUNTIME_DIR}/lib/security"
   -framework "${DEVICE_FRAMEWORK}" \
   -framework "${SIMULATOR_FRAMEWORK}" \
   -output "${FRAMEWORKS_DIR}/OpenJDKRuntime.xcframework"
-/bin/cp "${SERVER_JAR}" "${RUNTIME_DIR}/MExtensionServer.jar"
+[ "${SERVER_JAR_FOUND}" = 0 ] || /bin/cp "${SERVER_JAR}" "${RUNTIME_DIR}/MExtensionServer.jar"
 /bin/cp "${WORK_DIR}/java-logging-shim.jar" "${RUNTIME_DIR}/java-logging-shim.jar"
 /bin/cp "${JAVA_ROOT}/lib/security/cacerts" "${RUNTIME_DIR}/lib/security/cacerts"
 /bin/cp "${JAVA_ROOT}/release" "${RUNTIME_DIR}/release"
@@ -139,5 +146,5 @@ mkdir -p "${FRAMEWORKS_DIR}" "${RUNTIME_DIR}/lib/security"
   "${RUNTIME_DIR}/THIRD_PARTY_NOTICES.md"
 
 test -x "${FRAMEWORKS_DIR}/OpenJDKRuntime.xcframework/ios-arm64/OpenJDKRuntime.framework/OpenJDKRuntime"
-test -f "${RUNTIME_DIR}/MExtensionServer.jar"
+[ "${SERVER_JAR_FOUND}" = 0 ] || test -f "${RUNTIME_DIR}/MExtensionServer.jar"
 echo "Prepared embedded OpenJDK Zero runtime for m_extension_server"
