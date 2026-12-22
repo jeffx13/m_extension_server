@@ -2,7 +2,6 @@ name: m_extension_server
 description: "Flutter plugin that starts and stops an HTTP extension server.
   Supported platforms:
   - Android: embedded NanoHTTPD server with Dalvik class loading.
-  - iOS: embedded OpenJDK Zero interpreter and M-Extension-Server.
   - Windows / Linux / macOS: launches a standalone Java server JAR via a
   caller-supplied JVM path (java / java.exe)."
 version: 0.1.2
@@ -40,8 +39,6 @@ flutter:
     platforms:
       android:
         package: com.kodjodevf.m_extension_server
-        pluginClass: MExtensionServerPlugin
-      ios:
         pluginClass: MExtensionServerPlugin
       linux:
         pluginClass: MExtensionServerPlugin
